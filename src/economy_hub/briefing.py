@@ -85,13 +85,19 @@ def compute_long_term_stats(points: dict[str, float], latest_period: str, years:
 
 
 def _compute_spread_points(conn: sqlite3.Connection) -> dict[str, float]:
-    d10 = _load_observed_points(conn, "FRED:DGS10")
-    d2 = _load_observed_points(conn, "FRED:DGS2")
-    if not (d10.keys() & d2.keys()):
-        d10 = _load_observed_points(conn, "UST:10YEAR")
-        d2 = _load_observed_points(conn, "UST:2YEAR")
-    common = sorted(d10.keys() & d2.keys())
-    return {p: round((d10[p] - d2[p]) * 100.0, 2) for p in common}
+    candidates: list[tuple[str, dict[str, float]]] = []
+    for s10, s2 in (("FRED:DGS10", "FRED:DGS2"), ("UST:10YEAR", "UST:2YEAR")):
+        d10 = _load_observed_points(conn, s10)
+        d2 = _load_observed_points(conn, s2)
+        common = sorted(d10.keys() & d2.keys())
+        if common:
+            pts = {p: round((d10[p] - d2[p]) * 100.0, 2) for p in common}
+            candidates.append((common[-1], pts))
+    if not candidates:
+        return {}
+    # Pick whichever official source has the freshest observation date.
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    return candidates[0][1]
 
 
 def _series_meta_map(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:

@@ -15,24 +15,30 @@ from typing import Any, Callable
 import xml.etree.ElementTree as ET
 
 from economy_hub.collectors.ecos import build_ecos_url, parse_ecos_response
-from economy_hub.collectors.fred import parse_fred_csv
+from economy_hub.collectors.fred import FRED_API_URL, parse_fred_csv, parse_fred_json
 from economy_hub.db import ObservationRow, SeriesMeta, connect, init_db, save_observations, upsert_series
 from economy_hub.registry import ECOS_BASE_URL, FRED_BASE_URL
 from economy_hub.utils import http_get_bytes, http_get_text, now_utc_iso, today_kst, validate_ecos_key
+from urllib.parse import quote
 
 
 def _fetch_fred_on_demand(
     code: str,
     *,
     freq: str = "D",
-    get_text: Callable[[str], str] = http_get_text,
+    get_text: Callable[[str], str] | None = None,
 ) -> tuple[SeriesMeta, list[ObservationRow]]:
     clean = code.strip().upper()
     if not re.fullmatch(r"[A-Z0-9_]+", clean):
         raise ValueError(f"Invalid FRED series code: {code!r}")
-    url = FRED_BASE_URL + clean
-    body = get_text(url)
-    obs = parse_fred_csv(body, clean, freq=freq, signed=True, today=today_kst())
+    api_key = os.getenv("FRED_API_KEY", "").strip()
+    fetcher = get_text or (lambda u: http_get_text(u, secrets=(api_key,) if api_key else ()))
+    if api_key and get_text is None:
+        api_url = f"{FRED_API_URL}?series_id={clean}&api_key={quote(api_key, safe='')}&file_type=json"
+        obs = parse_fred_json(fetcher(api_url), clean, freq=freq, signed=True, today=today_kst())
+    else:
+        url = FRED_BASE_URL + clean
+        obs = parse_fred_csv(fetcher(url), clean, freq=freq, signed=True, today=today_kst())
     meta = SeriesMeta(
         series_id=f"FRED:{clean}",
         org="FRED",
@@ -43,7 +49,7 @@ def _fetch_fred_on_demand(
         label_en=f"FRED {clean}",
         freq=freq,
         unit="native",
-        source_url=url,
+        source_url=FRED_BASE_URL + clean,
         seasonal_adj="NA",
         comparable_group=None,
         is_core=False,
