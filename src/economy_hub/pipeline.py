@@ -55,11 +55,11 @@ def default_sources(
     sample: bool = False,
 ) -> list[SourceSpec]:
     return [
-        SourceSpec("fred", True, lambda: collect_fred(today=today)),
         SourceSpec("ecos_core", True, lambda: collect_ecos_core(api_key=ecos_key, today=today, sample=sample)),
+        SourceSpec("ust", True, lambda: collect_ust(today=today)),
         SourceSpec("ecos_extra", False, lambda: collect_ecos_supplemental(api_key=ecos_key, today=today, sample=sample)),
+        SourceSpec("fred", False, lambda: collect_fred(today=today)),
         SourceSpec("ecb", False, lambda: collect_ecb()),
-        SourceSpec("ust", False, lambda: collect_ust(today=today)),
         SourceSpec("twse", False, lambda: collect_twse()),
         SourceSpec("wdi", False, lambda: collect_wdi(today=today)),
         SourceSpec("tw_prices", False, lambda: collect_taiwan_prices()),

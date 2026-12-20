@@ -1,16 +1,21 @@
-"""FRED official CSV collector (daily FX/yields + monthly/quarterly US macro)."""
+"""FRED official CSV / JSON API collector (daily FX/yields + monthly/quarterly US macro)."""
 from __future__ import annotations
 
 import csv
 from datetime import date
 import io
+import json
 import math
+import os
 from typing import Callable
+from urllib.parse import quote
 
 from economy_hub.collectors.base import CollectorBatch
 from economy_hub.db import ObservationRow
 from economy_hub.registry import FRED_BASE_URL, FRED_SPECS, fred_series_meta
 from economy_hub.utils import http_get_text, shift_months, today_kst
+
+FRED_API_URL = "https://api.stlouisfed.org/fred/series/observations"
 
 
 def _normalize_period(obs_date: date, freq: str) -> str:
@@ -77,24 +82,46 @@ def parse_fred_csv(
     return rows
 
 
+def parse_fred_json(
+    body: str,
+    code: str,
+    *,
+    freq: str,
+    signed: bool,
+    today: date,
+) -> list[ObservationRow]:
+    payload = json.loads(body)
+    obs_list = payload.get("observations")
+    if not isinstance(obs_list, list):
+        raise ValueError(f"FRED JSON missing observations for {code}")
+    lines = [f"observation_date,{code}"]
+    for item in obs_list:
+        lines.append(f"{item['date']},{item['value']}")
+    return parse_fred_csv("\n".join(lines), code, freq=freq, signed=signed, today=today)
+
+
 def collect_fred(
     *,
     today: date | None = None,
-    get_text: Callable[[str], str] = http_get_text,
+    api_key: str | None = None,
+    get_text: Callable[[str], str] | None = None,
 ) -> CollectorBatch:
     as_of = today or today_kst()
+    key = (api_key if api_key is not None else os.getenv("FRED_API_KEY", "")).strip()
+    fetcher = get_text or (lambda u: http_get_text(u, secrets=(key,) if key else ()))
     metas = fred_series_meta()
     observations: list[ObservationRow] = []
     for spec in FRED_SPECS:
-        url = FRED_BASE_URL + spec["code"]
-        body = get_text(url)
-        observations.extend(
-            parse_fred_csv(
-                body,
-                spec["code"],
-                freq=spec["freq"],
-                signed=spec["signed"],
-                today=as_of,
+        if key:
+            url = f"{FRED_API_URL}?series_id={spec['code']}&api_key={quote(key, safe='')}&file_type=json"
+            body = fetcher(url)
+            observations.extend(
+                parse_fred_json(body, spec["code"], freq=spec["freq"], signed=spec["signed"], today=as_of)
             )
-        )
+        else:
+            url = FRED_BASE_URL + spec["code"]
+            body = fetcher(url)
+            observations.extend(
+                parse_fred_csv(body, spec["code"], freq=spec["freq"], signed=spec["signed"], today=as_of)
+            )
     return CollectorBatch(series=metas, observations=observations)

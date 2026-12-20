@@ -48,6 +48,7 @@ jobs:
           PYTHONPATH: src
           CONFIG_B64: ${{ secrets.ECONOMY_CONFIG_B64 }}
           ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           INPUT_SOURCES: ${{ inputs.sources }}
         run: |
           set -eu
