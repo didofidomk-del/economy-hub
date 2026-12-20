@@ -1,0 +1,64 @@
+name: Economy Hub Daily
+
+on:
+  schedule:
+    # 05:45 Asia/Seoul daily (20:45 UTC previous day) — generous margin before 08:00 KST
+    - cron: "45 20 * * *"
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: "Optional comma-separated subset of sources (leave empty for all Tier-1)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: economy-hub-daily
+  cancel-in-progress: false
+
+jobs:
+  collect-and-publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install runtime tools (rclone, Korean fonts, ReportLab)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rclone fonts-nanum
+          python -m pip install --quiet reportlab
+
+      - name: Run unit and synthetic tests
+        env:
+          PYTHONPATH: src
+        run: python -m unittest discover -s tests -v
+
+      - name: Restore, collect, generate briefing, and atomically publish to Drive
+        env:
+          PYTHONPATH: src
+          CONFIG_B64: ${{ secrets.ECONOMY_CONFIG_B64 }}
+          ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
+          INPUT_SOURCES: ${{ inputs.sources }}
+        run: |
+          set -eu
+          umask 077
+          export RCLONE_CONFIG="$(mktemp)"
+          trap 'rm -f "$RCLONE_CONFIG"' EXIT
+          test -n "$CONFIG_B64"
+          printf '%s' "$CONFIG_B64" | base64 -d > "$RCLONE_CONFIG"
+          unset CONFIG_B64
+          if [ -n "$INPUT_SOURCES" ]; then
+            python -m economy_hub.cloud_sync --sources "$INPUT_SOURCES"
+          else
+            python -m economy_hub.cloud_sync
+          fi

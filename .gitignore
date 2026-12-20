@@ -1,0 +1,31 @@
+# Secrets and private configs (NEVER track)
+.private/
+*.conf
+*.env
+.env*
+*.key
+*.pem
+
+# Local data, backups, generated reports and caches
+backup/
+data/
+reports/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+*.parquet
+*.pdf
+*.zip
+*.gz
+*.log
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
