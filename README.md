@@ -9,6 +9,15 @@
 - **장애 격리 & 원자적 게시**: 보조 소스 장애가 핵심 지표 수집과 리포트 발행을 막지 않으며, 전체 검증 통과 후에만 `latest.json`을 교체합니다.
 - **무소음 PC 백업**: 모든 하위 프로세스에 `CREATE_NO_WINDOW`를 적용해 콘솔 창 없이 1일 1회 동기화합니다.
 
+## 로컬 웹 대시보드
+
+`scripts/open_dashboard.vbs`를 더블클릭하거나 아래 명령으로 콘솔 창 없이 로컬 대시보드(`http://127.0.0.1:8765`)를 열 수 있습니다.
+
+```powershell
+$env:PYTHONPATH = "src"
+python -m economy_hub.web --open
+```
+
 ## 로컬 테스트
 
 ```powershell

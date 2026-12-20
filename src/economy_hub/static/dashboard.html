@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Economy Hub · 로컬 경제 데이터 대시보드</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --ink: #12263a;
+    --muted: #5a6c7d;
+    --line: #dfe6ee;
+    --accent: #0b6e66;
+    --accent-soft: #e6f4f2;
+    --warn: #b45309;
+    --shadow: 0 2px 10px rgba(18, 38, 58, 0.06);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.55 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+  }
+  header {
+    background: #102437;
+    color: #fff;
+    padding: 14px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  header h1 { margin: 0; font-size: 17px; letter-spacing: -0.2px; }
+  header .meta { font-size: 12px; color: #b7c7d8; }
+  .tabs { display: flex; gap: 6px; }
+  .tab-btn {
+    border: 1px solid rgba(255,255,255,0.2);
+    background: transparent;
+    color: #dce6f0;
+    padding: 6px 13px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .tab-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .layout {
+    display: grid;
+    grid-template-columns: 430px 1fr;
+    gap: 16px;
+    padding: 16px;
+    max-width: 1720px;
+    margin: 0 auto;
+  }
+  @media (max-width: 1080px) { .layout { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    padding: 14px 16px;
+  }
+  .card h2 { margin: 0 0 10px; font-size: 15px; display: flex; align-items: center; justify-content: space-between; }
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .controls input[type="search"] { grid-column: 1 / -1; }
+  input, select, button {
+    font: inherit;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 6px 9px;
+    background: #fff;
+    color: var(--ink);
+  }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  button.primary:hover { filter: brightness(0.94); }
+  button.ghost { background: #f8fafc; }
+  button.ghost:hover { background: #eef3f8; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .chip {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid #b8deda;
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .chip button { border: none; background: transparent; color: var(--accent); padding: 0; font-weight: 700; }
+  .table-wrap { overflow: auto; max-height: 62vh; border: 1px solid var(--line); border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid #edf2f7; text-align: left; }
+  th {
+    position: sticky;
+    top: 0;
+    background: #f3f6fa;
+    color: #334e68;
+    font-weight: 700;
+    user-select: none;
+    white-space: nowrap;
+  }
+  th.sortable { cursor: pointer; }
+  th.sortable:hover { background: #e6eef6; }
+  td.num, th.num { text-align: right; }
+  tr:hover td { background: #f8fbfd; }
+  tr.selected td { background: #ebf7f6; }
+  .badge {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    background: #edf2f7;
+    color: #334e68;
+  }
+  .badge.core { background: #d6f0ed; color: #095852; }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .btn-group { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+  .btn-group button.active { background: #102437; color: #fff; border-color: #102437; }
+  .chart-box {
+    position: relative;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+    padding: 10px;
+    min-height: 360px;
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; font-size: 12px; }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+  .tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: rgba(16, 36, 55, 0.94);
+    color: #fff;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    line-height: 1.5;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.2);
+    display: none;
+    z-index: 10;
+    max-width: 320px;
+  }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+    margin: 12px 0;
+  }
+  .stat-card {
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 10px 12px;
+    background: #fafcfd;
+  }
+  .stat-card .title { font-weight: 700; font-size: 12.5px; margin-bottom: 4px; }
+  .stat-card .val { font-size: 18px; font-weight: 700; color: var(--accent); }
+  .stat-card .sub { font-size: 11.5px; color: var(--muted); }
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #102437;
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.2s ease;
+    pointer-events: none;
+    z-index: 50;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .hidden { display: none !important; }
+  .briefing-wrap { max-width: 980px; margin: 16px auto; padding: 0 16px; }
+  .md-body {
+    white-space: pre-wrap;
+    font-family: "Malgun Gothic", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.7;
+    background: #fafcfd;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 18px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Economy Hub · 로컬 경제 데이터 대시보드</h1>
+    <div class="meta" id="headerMeta">로딩 중...</div>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="explore">지표 탐색 · 그래프</button>
+    <button class="tab-btn" data-tab="briefing">데일리 브리핑</button>
+  </div>
+</header>
+
+<main id="tab-explore" class="layout">
+  <!-- Left panel: Indicator Explorer -->
+  <section class="card">
+    <h2>
+      <span>지표 목록 <small id="countLabel" style="color:var(--muted);font-weight:400"></small></span>
+      <select id="groupSelect" title="동일 기준 국제비교 프리셋" style="max-width:190px;font-size:12px">
+        <option value="">국제비교 프리셋 선택...</option>
+      </select>
+    </h2>
+    <div class="controls">
+      <input type="search" id="searchInput" placeholder="지표명(한/영), 코드, 비교그룹 검색 (예: 환율, CPI, 국채, WEO)">
+      <select id="countryFilter"><option value="">전체 국가</option></select>
+      <select id="orgFilter"><option value="">전체 기관</option></select>
+      <select id="catFilter"><option value="">전체 분야</option></select>
+      <select id="freqFilter">
+        <option value="">전체 주기</option>
+        <option value="D">일간 (D)</option>
+        <option value="M">월간 (M)</option>
+        <option value="Q">분기 (Q)</option>
+        <option value="A">연간 (A)</option>
+      </select>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:28px"></th>
+            <th class="sortable" data-sort="label_ko">지표명</th>
+            <th class="sortable" data-sort="country">국가</th>
+            <th class="sortable" data-sort="org">기관</th>
+            <th class="sortable" data-sort="freq">주기</th>
+            <th class="sortable num" data-sort="last_value">최근값</th>
+            <th class="sortable" data-sort="last_period">기준일</th>
+          </tr>
+        </thead>
+        <tbody id="indicatorBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Right panel: Chart, Stats, Data Table -->
+  <section style="display:flex;flex-direction:column;gap:14px;">
+    <div class="card">
+      <div class="toolbar">
+        <div class="btn-group" id="rangeBtns">
+          <button class="ghost" data-years="1">1년</button>
+          <button class="ghost" data-years="3">3년</button>
+          <button class="ghost active" data-years="5">5년</button>
+          <button class="ghost" data-years="10">10년</button>
+          <button class="ghost" data-years="0">전체</button>
+          <input type="text" id="startInput" placeholder="시작 (2020-01)" style="width:110px;font-size:12px">
+          <input type="text" id="endInput" placeholder="종료 (2026-12)" style="width:110px;font-size:12px">
+          <button class="ghost" id="applyRangeBtn">적용</button>
+        </div>
+        <div class="btn-group">
+          <button class="ghost active" id="modeRawBtn">원값</button>
+          <button class="ghost" id="modeIdxBtn" title="선택 기간 시작 시점을 100으로 정규화">지수화 (시작=100)</button>
+          <button class="primary" id="copyPromptBtn" title="선택된 지표로 Antigravity 심층 분석 질문 복사">질문 복사</button>
+          <button class="ghost" id="exportCsvBtn">CSV 저장</button>
+        </div>
+      </div>
+
+      <div class="chips" id="selectedChips"></div>
+
+      <div class="chart-box" id="chartBox">
+        <div class="legend" id="chartLegend"></div>
+        <svg id="chartSvg" viewBox="0 0 920 340" width="100%" height="340" style="display:block"></svg>
+        <div class="tooltip" id="chartTooltip"></div>
+      </div>
+
+      <div class="stats-grid" id="statsGrid"></div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>기간별 데이터 표 <small id="rowCountLabel" style="color:var(--muted);font-weight:400"></small></span>
+        <button class="ghost" id="toggleOrderBtn" style="font-size:12px">정렬: 최신순 ↓</button>
+      </h2>
+      <div class="table-wrap" style="max-height:380px">
+        <table id="dataTable">
+          <thead id="dataHead"></thead>
+          <tbody id="dataBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<section id="tab-briefing" class="briefing-wrap hidden">
+  <div class="card">
+    <div class="toolbar">
+      <h2 style="margin:0">정기 데일리 브리핑</h2>
+      <select id="briefingSelect"></select>
+    </div>
+    <div class="md-body" id="briefingBody">브리핑을 불러오는 중...</div>
+  </div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const COLORS = ['#0b6e66', '#2563eb', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#be185d', '#4d7c0f'];
+const state = {
+  indicators: [],
+  groups: [],
+  selected: [],
+  sortKey: 'is_core',
+  sortAsc: false,
+  years: 5,
+  start: '',
+  end: '',
+  indexed: false,
+  tableDesc: true,
+  seriesData: null,
+};
+
+const $ = (id) => document.getElementById(id);
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2400);
+}
+function fmtNum(v, d = 2) {
+  if (v === null || v === undefined || Number.isNaN(v)) return '—';
+  return Number(v).toLocaleString('ko-KR', { maximumFractionDigits: d });
+}
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function init() {
+  const [indRes, grpRes, brfRes] = await Promise.all([
+    fetch('/api/indicators').then((r) => r.json()),
+    fetch('/api/groups').then((r) => r.json()),
+    fetch('/api/briefings').then((r) => r.json()),
+  ]);
+  state.indicators = indRes.indicators || [];
+  state.groups = grpRes.groups || [];
+
+  const mf = indRes.latest_manifest;
+  $('headerMeta').textContent = mf
+    ? `최신 기준일 ${mf.as_of_kst} · 버전 ${mf.version} · 등록 지표 ${state.indicators.length}개`
+    : `등록 지표 ${state.indicators.length}개 (로컬 DB)`;
+
+  populateFilters();
+  populateGroups();
+  populateBriefings(brfRes);
+
+  // Default selection: KRW/USD + US 10Y if present
+  const defaults = ['ECOS:731Y001/0000001', 'UST:10YEAR'].filter((id) =>
+    state.indicators.some((i) => i.series_id === id)
+  );
+  if (defaults.length) state.selected = defaults;
+  else if (state.indicators.length) state.selected = [state.indicators[0].series_id];
+
+  renderIndicators();
+  await loadSelectedSeries();
+}
+
+function populateFilters() {
+  const addOpts = (sel, values) => {
+    values.sort().forEach((v) => {
+      const o = document.createElement('option');
+      o.value = v; o.textContent = v;
+      sel.appendChild(o);
+    });
+  };
+  addOpts($('countryFilter'), [...new Set(state.indicators.map((i) => i.country))]);
+  addOpts($('orgFilter'), [...new Set(state.indicators.map((i) => i.org))]);
+  addOpts($('catFilter'), [...new Set(state.indicators.map((i) => i.category))]);
+}
+
+function populateGroups() {
+  const sel = $('groupSelect');
+  state.groups.forEach((g) => {
+    const o = document.createElement('option');
+    o.value = g.group;
+    o.textContent = `${g.group} (${g.series_count}개 · ${g.countries})`;
+    sel.appendChild(o);
+  });
+}
+
+function populateBriefings(data) {
+  const sel = $('briefingSelect');
+  sel.innerHTML = '';
+  (data.files || []).forEach((name) => {
+    const o = document.createElement('option');
+    o.value = name; o.textContent = name;
+    sel.appendChild(o);
+  });
+  $('briefingBody').textContent = data.latest_markdown || '저장된 브리핑 파일이 없습니다.';
+}
+
+function filteredIndicators() {
+  const q = $('searchInput').value.trim().toLowerCase();
+  const c = $('countryFilter').value;
+  const o = $('orgFilter').value;
+  const cat = $('catFilter').value;
+  const f = $('freqFilter').value;
+
+  const list = state.indicators.filter((it) => {
+    if (c && it.country !== c) return false;
+    if (o && it.org !== o) return false;
+    if (cat && it.category !== cat) return false;
+    if (f && it.freq !== f) return false;
+    if (q) {
+      const hay = `${it.series_id} ${it.label_ko} ${it.label_en} ${it.comparable_group || ''}`.toLowerCase();
+      if (!q.split(/\s+/).every((t) => hay.includes(t))) return false;
+    }
+    return true;
+  });
+
+  const key = state.sortKey;
+  const dir = state.sortAsc ? 1 : -1;
+  list.sort((a, b) => {
+    const va = a[key], vb = b[key];
+    if (va === vb) return a.series_id.localeCompare(b.series_id);
+    if (va === null || va === undefined) return 1;
+    if (vb === null || vb === undefined) return -1;
+    if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * dir;
+    return String(va).localeCompare(String(vb), 'ko') * dir;
+  });
+  return list;
+}
+
+function renderIndicators() {
+  const list = filteredIndicators();
+  $('countLabel').textContent = `(${list.length} / ${state.indicators.length})`;
+  const body = $('indicatorBody');
+  body.innerHTML = list.map((it) => {
+    const checked = state.selected.includes(it.series_id);
+    return `<tr class="${checked ? 'selected' : ''}" data-id="${escapeHtml(it.series_id)}">
+      <td><input type="checkbox" ${checked ? 'checked' : ''}></td>
+      <td>
+        <div style="font-weight:600">${escapeHtml(it.label_ko)}</div>
+        <div style="font-size:11px;color:var(--muted)">
+          ${it.is_core ? '<span class="badge core">핵심</span> ' : ''}${escapeHtml(it.series_id)} · ${escapeHtml(it.unit)}
+        </div>
+      </td>
+      <td>${escapeHtml(it.country)}</td>
+      <td>${escapeHtml(it.org)}</td>
+      <td>${escapeHtml(it.freq)}</td>
+      <td class="num">${fmtNum(it.last_value)}</td>
+      <td style="white-space:nowrap">${escapeHtml(it.last_period || '—')}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderChips() {
+  const wrap = $('selectedChips');
+  if (!state.selected.length) {
+    wrap.innerHTML = '<span style="color:var(--muted);font-size:12px">왼쪽 목록에서 비교할 지표를 선택하세요 (최대 6개)</span>';
+    return;
+  }
+  wrap.innerHTML = state.selected.map((sid, idx) => {
+    const meta = state.indicators.find((i) => i.series_id === sid);
+    const label = meta ? meta.label_ko : sid;
+    const color = COLORS[idx % COLORS.length];
+    return `<span class="chip" style="border-color:${color}44">
+      <span class="swatch" style="background:${color}"></span>
+      ${escapeHtml(label)}
+      <button data-remove="${escapeHtml(sid)}" title="제거">×</button>
+    </span>`;
+  }).join('');
+}
+
+function computeStartBound() {
+  if (state.start) return state.start;
+  if (!state.years) return '';
+  const now = new Date();
+  const y = now.getFullYear() - state.years;
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+async function loadSelectedSeries() {
+  renderChips();
+  if (!state.selected.length) {
+    state.seriesData = { series: [], periods: [], rows: [] };
+    renderChart();
+    renderStats();
+    renderDataTable();
+    return;
+  }
+  const params = new URLSearchParams({ ids: state.selected.join(',') });
+  const start = computeStartBound();
+  if (start) params.set('start', start);
+  if (state.end) params.set('end', state.end);
+  const res = await fetch('/api/series?' + params.toString());
+  state.seriesData = await res.json();
+  renderChart();
+  renderStats();
+  renderDataTable();
+}
+
+function renderStats() {
+  const grid = $('statsGrid');
+  const data = state.seriesData;
+  if (!data || !data.series.length) { grid.innerHTML = ''; return; }
+  grid.innerHTML = data.series.map((s, idx) => {
+    const color = COLORS[idx % COLORS.length];
+    const pts = data.rows.map((r) => [r.period, r[s.series_id]]).filter((p) => p[1] !== null && p[1] !== undefined);
+    const last = pts[pts.length - 1];
+    const first = pts[0];
+    let deltaText = '';
+    if (last && first && first[1] !== 0) {
+      const pct = ((last[1] / first[1]) - 1) * 100;
+      deltaText = `기간 변동 ${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`;
+    }
+    const lt5 = s.prior_5y ? `5년 중앙 ${fmtNum(s.prior_5y.median)} (${fmtNum(s.prior_5y.min)}~${fmtNum(s.prior_5y.max)})` : '';
+    return `<div class="stat-card" style="border-top:3px solid ${color}">
+      <div class="title">${escapeHtml(s.label_ko)}</div>
+      <div class="val">${last ? fmtNum(last[1]) : '—'} <small style="font-size:12px;color:var(--muted)">${escapeHtml(s.unit)}</small></div>
+      <div class="sub">${last ? last[0] : '자료 없음'} · ${pts.length.toLocaleString()}건 · ${deltaText}</div>
+      ${lt5 ? `<div class="sub">${lt5}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function renderChart() {
+  const svg = $('chartSvg');
+  const legend = $('chartLegend');
+  const data = state.seriesData;
+  if (!data || !data.series.length || !data.rows.length) {
+    legend.innerHTML = '';
+    svg.innerHTML = '<text x="460" y="170" text-anchor="middle" fill="#6b7c93" font-size="14">표시할 데이터가 없습니다.</text>';
+    return;
+  }
+
+  const series = data.series;
+  const rows = data.rows;
+  // Build plotted values (raw or indexed=100)
+  const plotted = series.map((s) => {
+    let base = null;
+    const vals = rows.map((r) => {
+      const v = r[s.series_id];
+      if (v === null || v === undefined) return null;
+      if (state.indexed) {
+        if (base === null && v !== 0) base = v;
+        return base ? (v / base) * 100 : null;
+      }
+      return v;
+    });
+    return { meta: s, vals };
+  });
+
+  const allVals = plotted.flatMap((p) => p.vals.filter((v) => v !== null));
+  if (!allVals.length) {
+    svg.innerHTML = '<text x="460" y="170" text-anchor="middle" fill="#6b7c93" font-size="14">선택 기간 내 관측값이 없습니다.</text>';
+    return;
+  }
+
+  let yMin = Math.min(...allVals);
+  let yMax = Math.max(...allVals);
+  const pad = (yMax - yMin) * 0.08 || 1;
+  yMin -= pad; yMax += pad;
+
+  const W = 920, H = 340, ML = 64, MR = 20, MT = 16, MB = 34;
+  const pw = W - ML - MR, ph = H - MT - MB;
+  const xOf = (i) => ML + (rows.length <= 1 ? pw / 2 : (i / (rows.length - 1)) * pw);
+  const yOf = (v) => MT + ph - ((v - yMin) / (yMax - yMin)) * ph;
+
+  legend.innerHTML = series.map((s, idx) =>
+    `<span class="legend-item"><span class="swatch" style="background:${COLORS[idx % COLORS.length]}"></span>${escapeHtml(s.label_ko)} (${state.indexed ? '지수=100' : escapeHtml(s.unit)})</span>`
+  ).join('');
+
+  let parts = [];
+  // Gridlines & Y ticks
+  for (let i = 0; i <= 5; i++) {
+    const frac = i / 5;
+    const val = yMin + (yMax - yMin) * (1 - frac);
+    const y = MT + ph * frac;
+    parts.push(`<line x1="${ML}" y1="${y}" x2="${W - MR}" y2="${y}" stroke="#edf2f7" stroke-width="1"/>`);
+    parts.push(`<text x="${ML - 8}" y="${y + 4}" text-anchor="end" fill="#5a6c7d" font-size="11">${fmtNum(val, 2)}</text>`);
+  }
+  // Reference line at 0 or 100
+  const refVal = state.indexed ? 100 : (yMin < 0 && yMax > 0 ? 0 : null);
+  if (refVal !== null) {
+    const ry = yOf(refVal);
+    parts.push(`<line x1="${ML}" y1="${ry}" x2="${W - MR}" y2="${ry}" stroke="#9fb3c8" stroke-dasharray="4 4"/>`);
+  }
+  // X axis ticks
+  const tickCount = Math.min(6, rows.length);
+  for (let i = 0; i < tickCount; i++) {
+    const idx = tickCount === 1 ? 0 : Math.round((i / (tickCount - 1)) * (rows.length - 1));
+    const x = xOf(idx);
+    parts.push(`<text x="${x}" y="${H - 10}" text-anchor="middle" fill="#5a6c7d" font-size="11">${escapeHtml(rows[idx].period)}</text>`);
+  }
+
+  // Series paths
+  plotted.forEach((p, idx) => {
+    const color = COLORS[idx % COLORS.length];
+    let d = '';
+    let drawing = false;
+    p.vals.forEach((v, i) => {
+      if (v === null) { drawing = false; return; }
+      d += (drawing ? 'L' : 'M') + xOf(i).toFixed(1) + ',' + yOf(v).toFixed(1) + ' ';
+      drawing = true;
+    });
+    parts.push(`<path d="${d}" fill="none" stroke="${color}" stroke-width="2.1" stroke-linejoin="round"/>`);
+  });
+
+  // Hover crosshair overlay
+  parts.push(`<line id="hoverLine" x1="0" y1="${MT}" x2="0" y2="${H - MB}" stroke="#334e68" stroke-width="1" stroke-dasharray="3 3" style="display:none"/>`);
+  parts.push(`<rect id="hoverOverlay" x="${ML}" y="${MT}" width="${pw}" height="${ph}" fill="transparent" style="cursor:crosshair"/>`);
+  svg.innerHTML = parts.join('');
+
+  const overlay = $('hoverOverlay');
+  const hLine = $('hoverLine');
+  const tip = $('chartTooltip');
+  overlay.addEventListener('mousemove', (ev) => {
+    const rect = svg.getBoundingClientRect();
+    const sx = ((ev.clientX - rect.left) / rect.width) * W;
+    const ratio = Math.max(0, Math.min(1, (sx - ML) / pw));
+    const idx = Math.round(ratio * (rows.length - 1));
+    const cx = xOf(idx);
+    hLine.setAttribute('x1', cx);
+    hLine.setAttribute('x2', cx);
+    hLine.style.display = '';
+
+    const row = rows[idx];
+    const lines = [`<strong>${escapeHtml(row.period)}</strong>`];
+    plotted.forEach((p, sIdx) => {
+      const rawV = row[p.meta.series_id];
+      const disp = state.indexed ? `${fmtNum(p.vals[idx])} (원값 ${fmtNum(rawV)})` : `${fmtNum(rawV)} ${escapeHtml(p.meta.unit)}`;
+      lines.push(`<span style="color:${COLORS[sIdx % COLORS.length]}">●</span> ${escapeHtml(p.meta.label_ko)}: ${disp}`);
+    });
+    tip.innerHTML = lines.join('<br>');
+    tip.style.display = 'block';
+    const boxRect = $('chartBox').getBoundingClientRect();
+    const tx = Math.min(boxRect.width - 330, Math.max(10, ev.clientX - boxRect.left + 14));
+    tip.style.left = tx + 'px';
+    tip.style.top = '44px';
+  });
+  overlay.addEventListener('mouseleave', () => {
+    hLine.style.display = 'none';
+    tip.style.display = 'none';
+  });
+}
+
+function renderDataTable() {
+  const data = state.seriesData;
+  const head = $('dataHead');
+  const body = $('dataBody');
+  if (!data || !data.series.length) {
+    head.innerHTML = ''; body.innerHTML = ''; $('rowCountLabel').textContent = '';
+    return;
+  }
+  const cols = data.series;
+  head.innerHTML = `<tr><th>기준기간</th>${cols.map((s) => `<th class="num">${escapeHtml(s.label_ko)}<br><small style="font-weight:400">${escapeHtml(s.unit)}</small></th>`).join('')}</tr>`;
+  const ordered = state.tableDesc ? [...data.rows].reverse() : data.rows;
+  $('rowCountLabel').textContent = `(${ordered.length.toLocaleString()}행, 최대 500행 표시 · 전체는 CSV 저장)`;
+  body.innerHTML = ordered.slice(0, 500).map((r) =>
+    `<tr><td style="white-space:nowrap">${escapeHtml(r.period)}</td>${cols.map((s) => `<td class="num">${fmtNum(r[s.series_id], 4)}</td>`).join('')}</tr>`
+  ).join('');
+}
+
+function exportCsv() {
+  const data = state.seriesData;
+  if (!data || !data.series.length || !data.rows.length) { toast('저장할 데이터가 없습니다.'); return; }
+  const cols = data.series;
+  const header = ['period', ...cols.map((s) => `${s.label_ko} (${s.series_id}, ${s.unit})`)];
+  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lines = [header.map(esc).join(',')];
+  data.rows.forEach((r) => {
+    lines.push([r.period, ...cols.map((s) => r[s.series_id] ?? '')].map(esc).join(','));
+  });
+  const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `economy-hub-${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('CSV 파일을 저장했습니다.');
+}
+
+async function copyAnalysisPrompt() {
+  if (!state.selected.length) { toast('먼저 지표를 선택하세요.'); return; }
+  const names = state.selected.map((sid) => {
+    const m = state.indicators.find((i) => i.series_id === sid);
+    return m ? `${m.label_ko} (${sid})` : sid;
+  });
+  const rangeText = state.start || state.end
+    ? `${state.start || '처음'} ~ ${state.end || '최신'}`
+    : (state.years ? `최근 ${state.years}년` : '전체 기간');
+  const prompt = `economy-hub MCP에서 아래 지표들의 ${rangeText} 데이터를 조회하고, 최근 흐름·변곡점·원인을 외부 최신 경제 뉴스/자료와 함께 심층 분석해줘:\n- ` + names.join('\n- ');
+  try {
+    await navigator.clipboard.writeText(prompt);
+    toast('Antigravity 분석 질문이 클립보드에 복사되었습니다!');
+  } catch {
+    window.prompt('아래 질문을 복사해 Antigravity 채팅창에 붙여넣으세요:', prompt);
+  }
+}
+
+// Event wiring
+document.querySelectorAll('.tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    const tab = btn.dataset.tab;
+    $('tab-explore').classList.toggle('hidden', tab !== 'explore');
+    $('tab-briefing').classList.toggle('hidden', tab !== 'briefing');
+  });
+});
+
+['searchInput', 'countryFilter', 'orgFilter', 'catFilter', 'freqFilter'].forEach((id) => {
+  $(id).addEventListener('input', renderIndicators);
+});
+
+document.querySelectorAll('th.sortable').forEach((th) => {
+  th.addEventListener('click', () => {
+    const k = th.dataset.sort;
+    if (state.sortKey === k) state.sortAsc = !state.sortAsc;
+    else { state.sortKey = k; state.sortAsc = true; }
+    renderIndicators();
+  });
+});
+
+$('indicatorBody').addEventListener('click', async (ev) => {
+  const tr = ev.target.closest('tr[data-id]');
+  if (!tr) return;
+  const sid = tr.dataset.id;
+  if (state.selected.includes(sid)) {
+    state.selected = state.selected.filter((x) => x !== sid);
+  } else {
+    if (state.selected.length >= 6) { toast('최대 6개 지표까지 동시 비교할 수 있습니다.'); return; }
+    state.selected.push(sid);
+  }
+  renderIndicators();
+  await loadSelectedSeries();
+});
+
+$('selectedChips').addEventListener('click', async (ev) => {
+  const btn = ev.target.closest('button[data-remove]');
+  if (!btn) return;
+  state.selected = state.selected.filter((x) => x !== btn.dataset.remove);
+  renderIndicators();
+  await loadSelectedSeries();
+});
+
+$('groupSelect').addEventListener('change', async (ev) => {
+  const gName = ev.target.value;
+  if (!gName) return;
+  const g = state.groups.find((x) => x.group === gName);
+  if (g) {
+    state.selected = g.series_ids.slice(0, 6);
+    renderIndicators();
+    await loadSelectedSeries();
+    toast(`비교 그룹 '${gName}' ${state.selected.length}개 지표를 불러왔습니다.`);
+  }
+  ev.target.value = '';
+});
+
+$('rangeBtns').addEventListener('click', async (ev) => {
+  const btn = ev.target.closest('button[data-years]');
+  if (!btn) return;
+  $('rangeBtns').querySelectorAll('button[data-years]').forEach((b) => b.classList.remove('active'));
+  btn.classList.add('active');
+  state.years = Number(btn.dataset.years);
+  state.start = '';
+  state.end = '';
+  $('startInput').value = '';
+  $('endInput').value = '';
+  await loadSelectedSeries();
+});
+
+$('applyRangeBtn').addEventListener('click', async () => {
+  state.start = $('startInput').value.trim();
+  state.end = $('endInput').value.trim();
+  $('rangeBtns').querySelectorAll('button[data-years]').forEach((b) => b.classList.remove('active'));
+  await loadSelectedSeries();
+});
+
+$('modeRawBtn').addEventListener('click', () => {
+  state.indexed = false;
+  $('modeRawBtn').classList.add('active');
+  $('modeIdxBtn').classList.remove('active');
+  renderChart();
+});
+$('modeIdxBtn').addEventListener('click', () => {
+  state.indexed = true;
+  $('modeIdxBtn').classList.add('active');
+  $('modeRawBtn').classList.remove('active');
+  renderChart();
+});
+
+$('toggleOrderBtn').addEventListener('click', () => {
+  state.tableDesc = !state.tableDesc;
+  $('toggleOrderBtn').textContent = state.tableDesc ? '정렬: 최신순 ↓' : '정렬: 과거순 ↑';
+  renderDataTable();
+});
+$('exportCsvBtn').addEventListener('click', exportCsv);
+$('copyPromptBtn').addEventListener('click', copyAnalysisPrompt);
+
+$('briefingSelect').addEventListener('change', async (ev) => {
+  const name = ev.target.value;
+  if (!name) return;
+  const res = await fetch('/api/briefings?name=' + encodeURIComponent(name)).then((r) => r.json());
+  $('briefingBody').textContent = res.markdown || res.error || '';
+});
+
+init().catch((err) => {
+  $('headerMeta').textContent = '오류: ' + err.message;
+});
+</script>
+</body>
+</html>
