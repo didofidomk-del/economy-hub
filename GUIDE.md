@@ -67,7 +67,7 @@ flowchart LR
 | **1계층 클라우드 수집·리포트 발행** | GitHub Actions (`Economy Hub Daily`) | **매일 05:45** (`cron: "45 20 * * *"`) | `.github/workflows/daily.yml` → `economy_hub.cloud_sync` | Actions 러너 지연을 감안해 08:00 이전 완료 목표. 수동 실행(`workflow_dispatch`) 지원 |
 | **PC 단방향 무소음 백업** | Windows 작업 스케줄러 (`EconomyHubSync`) | **매일 08:30** 1회 + **로그인 2분 후** 보충 1회 | `pythonw.exe` → `economy_hub.sync_pc` (`CREATE_NO_WINDOW`) | 동일 버전이면 다운로드 0회 즉시 종료. 원격 삭제 미전파. 로그: `data/sync.log` |
 | **2계층 온디맨드 조회·캐싱** | Antigravity (`economy-hub` MCP) | **필요 시 수시 (On-Demand)** | `fetch_official_series` 호출 → 공식 API 1회 조회 → `data/cache.sqlite3` 저장 | 이후 동일 지표 재조회 시 네트워크 없이 로컬 캐시 즉시 반환 (`refresh=true`로 갱신 가능) |
-| **로컬 웹 대시보드** | 사용자 직접 실행 | 필요 시 수시 | `scripts/open_dashboard.vbs` 더블클릭 | 콘솔창 없이 `http://127.0.0.1:8765` 실행(이미 실행 중이면 기존 서버 재사용) |
+| **로컬 웹 대시보드** | Windows 작업 스케줄러 (`EconomyHubDashboard`) | **Windows 로그인 시 자동 실행** (상시 백그라운드 대기) | `pythonw.exe` → `scripts/server_control.py start` (콘솔창 0개) | 북마크 `http://127.0.0.1:8765/` 클릭만으로 즉시 접속. 재시작·종료: `restart_dashboard.bat` / `stop_dashboard.bat` |
 
 ---
 
@@ -122,7 +122,8 @@ flowchart LR
 - 주요 금융·시장 표, 미국 국채 10Y-2Y 금리차, 원·달러 직전 5년·10년 위치 비교, 주요국 최신 거시 지표, 미갱신 소스 현황을 한눈에 확인할 수 있습니다.
 
 ### ② 경량 로컬 웹 대시보드 (`http://127.0.0.1:8765/`)
-- `D:\AI\Economy-Hub\scripts\open_dashboard.vbs`를 더블클릭하면 콘솔 창 없이 브라우저가 열립니다.
+- Windows 작업 스케줄러(`EconomyHubDashboard`)가 **로그인 시 까만 창 없이 백그라운드로 자동 실행**합니다.
+- 크롬 즐겨찾기(북마크)에 **`http://127.0.0.1:8765/`**를 저장해 두면 일반 웹사이트처럼 클릭 한 번으로 즉시 접속할 수 있습니다. (수동 재시작·종료: `restart_dashboard.bat` / `stop_dashboard.bat`, 자동 실행 해제: `scripts/unregister_autostart.ps1`)
 - **제공 기능**: 한국어/영어/국가/기관/분야/주기 필터 및 컬럼 정렬 · 37개 국제비교 프리셋 · 최대 6개 지표 동시 SVG 그래프(호버 툴팁, `원값`/`지수화(시작=100)` 토글) · 기간별 표 및 Excel 호환 CSV 저장 · **Antigravity 질문 복사** · 데일리 브리핑 열람.
 
 ### ③ Antigravity 로컬 MCP (`economy-hub`)
@@ -157,9 +158,14 @@ D:\AI\Economy-Hub\
 │   ├── web.py & static/dashboard.html  # 경량 로컬 웹 대시보드
 │   └── migrate_legacy.py            # 장기 이력 이관 유틸리티
 ├── scripts/
-│   ├── register_task.ps1            # Windows EconomyHubSync 예약 등록 스크립트
-│   ├── launch_dashboard.py          # 무소음 대시보드 런처
-│   └── open_dashboard.vbs           # 더블클릭 실행용 바로가기
+│   ├── register_task.ps1            # Windows EconomyHubSync 일일 백업 예약 등록
+│   ├── server_control.py            # 대시보드 무창 백그라운드 제어 (start/stop/restart/status)
+│   ├── register_autostart.ps1       # Windows EconomyHubDashboard 로그인 자동 실행 등록
+│   ├── unregister_autostart.ps1     # Windows EconomyHubDashboard 자동 실행 해제
+│   ├── launch_dashboard.py          # 비상 수동 런처
+│   └── open_dashboard.vbs           # 비상 수동 실행용 바로가기
+├── restart_dashboard.bat            # 대시보드 수동 재시작
+├── stop_dashboard.bat               # 대시보드 수동 종료
 ├── tests/                           # 단위·통합 테스트 15건
 ├── .private/                        # (Git 제외) rclone OAuth 인증 설정
 ├── data/                            # (Git 제외) economy.sqlite3, catalog.sqlite3, cache.sqlite3, sync.log

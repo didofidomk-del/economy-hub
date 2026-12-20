@@ -11,11 +11,15 @@
 
 ## 로컬 웹 대시보드
 
-`scripts/open_dashboard.vbs`를 더블클릭하거나 아래 명령으로 콘솔 창 없이 로컬 대시보드(`http://127.0.0.1:8765`)를 열 수 있습니다.
+Windows 작업 스케줄러(`EconomyHubDashboard`)를 등록하면 로그인 시 콘솔 창 없이 `http://127.0.0.1:8765/`가 백그라운드에서 자동 대기하며, 크롬 북마크로 바로 접속할 수 있습니다.
 
 ```powershell
-$env:PYTHONPATH = "src"
-python -m economy_hub.web --open
+# 로그인 시 무창 자동 실행 등록 / 해제
+powershell -ExecutionPolicy Bypass -File .\scripts\register_autostart.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\unregister_autostart.ps1
+
+# 수동 제어
+python scripts\server_control.py status
 ```
 
 ## 로컬 테스트

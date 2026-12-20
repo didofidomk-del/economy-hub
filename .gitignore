@@ -19,6 +19,7 @@ reports/
 *.zip
 *.gz
 *.log
+*.lnk
 
 # Python artifacts
 __pycache__/
